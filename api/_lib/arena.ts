@@ -1,4 +1,4 @@
-import { one, query, withTransaction } from "./db";
+import { one, query, withTransaction } from "./db.js";
 
 export interface ArenaDivision {
   key: string;

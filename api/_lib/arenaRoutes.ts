@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { query } from "./db";
+import { query } from "./db.js";
 import {
   arenaStanding,
   divisionMeta,
@@ -7,9 +7,9 @@ import {
   ensureArenaProfile,
   getActiveSeason,
   nextDivision,
-} from "./arena";
-import { noStore, requireAuth } from "./security";
-import { route } from "./validate";
+} from "./arena.js";
+import { noStore, requireAuth } from "./security.js";
+import { route } from "./validate.js";
 
 export default function arenaRoutes(): Router {
   const router = Router();

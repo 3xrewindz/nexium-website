@@ -1,8 +1,8 @@
 import { Router } from "express";
-import { one } from "./db";
-import { gameBuild, siteOrigin } from "./config";
-import { noStore, rateLimit, requireAuth } from "./security";
-import { asString, optionalString, route } from "./validate";
+import { one } from "./db.js";
+import { gameBuild, siteOrigin } from "./config.js";
+import { noStore, rateLimit, requireAuth } from "./security.js";
+import { asString, optionalString, route } from "./validate.js";
 
 export default function launcherRoutes(): Router {
   const router = Router();

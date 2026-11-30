@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import app from "./_lib/app";
+import app from "./_lib/app.js";
 
 export default function handler(req: IncomingMessage, res: ServerResponse) {
   if (!req.url?.startsWith("/api")) {

@@ -2,8 +2,8 @@ import crypto from "node:crypto";
 import type { NextFunction, Request, Response } from "express";
 import bcrypt from "bcryptjs";
 import jwt, { type SignOptions } from "jsonwebtoken";
-import { one, query } from "./db";
-import { isAdminDiscordId, isProduction } from "./config";
+import { one, query } from "./db.js";
+import { isAdminDiscordId, isProduction } from "./config.js";
 
 export const BCRYPT_ROUNDS = 12;
 

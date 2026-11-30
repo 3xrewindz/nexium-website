@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Router } from "express";
-import { databaseHealth, one, query, withTransaction } from "./db";
+import { databaseHealth, one, query, withTransaction } from "./db.js";
 import {
   arenaLeaderboard,
   divisionFor,
@@ -8,9 +8,9 @@ import {
   rotateSeason,
   validateRules,
   type ArenaRules,
-} from "./arena";
-import { cosmeticsCatalog, grantCosmetics } from "./cosmetics";
-import { adminDiscordIds, isAdminDiscordId } from "./config";
+} from "./arena.js";
+import { cosmeticsCatalog, grantCosmetics } from "./cosmetics.js";
+import { adminDiscordIds, isAdminDiscordId } from "./config.js";
 import {
   effectiveRole,
   hashPassword,
@@ -18,7 +18,7 @@ import {
   requireAdmin,
   requestIp,
   type UserRow,
-} from "./security";
+} from "./security.js";
 import {
   asString,
   intParam,
@@ -26,7 +26,7 @@ import {
   pagination,
   route,
   ValidationError,
-} from "./validate";
+} from "./validate.js";
 
 function adminUser(row: any) {
   return {

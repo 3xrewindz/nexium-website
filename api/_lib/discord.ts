@@ -1,8 +1,8 @@
 import crypto from "node:crypto";
 import type { Request, Response as ExpressResponse } from "express";
-import { allowedRedirectUris, discordSettings, secureCookies } from "./config";
-import { ClientError } from "./validate";
-import { platformSecret } from "./security";
+import { allowedRedirectUris, discordSettings, secureCookies } from "./config.js";
+import { ClientError } from "./validate.js";
+import { platformSecret } from "./security.js";
 
 const STATE_COOKIE = "nexium_oauth_state";
 const STATE_MAX_AGE_MS = 10 * 60 * 1000;

@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { Router } from "express";
 import type { Request } from "express";
-import { one, query } from "./db";
+import { one, query } from "./db.js";
 import {
   assertEmail,
   assertPassword,
@@ -11,12 +11,12 @@ import {
   optionalString,
   route,
   ValidationError,
-} from "./validate";
+} from "./validate.js";
 import {
   createAccount,
   syncDiscordDocument,
   uniqueUsername,
-} from "./accounts";
+} from "./accounts.js";
 import {
   clearOAuthState,
   discordAvatarUrl,
@@ -24,7 +24,7 @@ import {
   issueOAuthState,
   publicDiscordConfig,
   verifyOAuthState,
-} from "./discord";
+} from "./discord.js";
 import {
   ensureAdminRoleFor,
   generateRefreshToken,
@@ -38,7 +38,7 @@ import {
   signAccessToken,
   verifyPassword,
   type UserRow,
-} from "./security";
+} from "./security.js";
 
 async function createSession(
   userId: string,

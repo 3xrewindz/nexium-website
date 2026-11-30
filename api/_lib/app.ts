@@ -1,12 +1,12 @@
 import express from "express";
-import authRoutes from "./authRoutes";
-import publicRoutes from "./publicRoutes";
-import arenaRoutes from "./arenaRoutes";
-import launcherRoutes from "./launcherRoutes";
-import adminRoutes from "./adminRoutes";
-import { corsOrigins, isProduction } from "./config";
-import { databaseHealth } from "./db";
-import { assertProductionSecrets } from "./security";
+import authRoutes from "./authRoutes.js";
+import publicRoutes from "./publicRoutes.js";
+import arenaRoutes from "./arenaRoutes.js";
+import launcherRoutes from "./launcherRoutes.js";
+import adminRoutes from "./adminRoutes.js";
+import { corsOrigins, isProduction } from "./config.js";
+import { databaseHealth } from "./db.js";
+import { assertProductionSecrets } from "./security.js";
 
 export function createApp() {
   const app = express();

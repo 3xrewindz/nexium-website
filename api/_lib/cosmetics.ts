@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { withTransaction } from "./db";
-import { ClientError } from "./validate";
+import { withTransaction } from "./db.js";
+import { ClientError } from "./validate.js";
 
 export interface CosmeticCatalogItem {
   templateId: string;

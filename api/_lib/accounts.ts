@@ -1,13 +1,13 @@
 import crypto, { randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
-import { withTransaction } from "./db";
-import athenaTemplate from "./templates/athena.json";
-import commonCoreTemplate from "./templates/common_core.json";
-import metadataTemplate from "./templates/metadata.json";
-import outpost0Template from "./templates/outpost0.json";
-import theater0Template from "./templates/theater0.json";
-import peopleTemplate from "./templates/collection_book_people0.json";
-import schematicsTemplate from "./templates/collection_book_schematics0.json";
+import { withTransaction } from "./db.js";
+import athenaTemplate from "./templates/athena.json" with { type: "json" };
+import commonCoreTemplate from "./templates/common_core.json" with { type: "json" };
+import metadataTemplate from "./templates/metadata.json" with { type: "json" };
+import outpost0Template from "./templates/outpost0.json" with { type: "json" };
+import theater0Template from "./templates/theater0.json" with { type: "json" };
+import peopleTemplate from "./templates/collection_book_people0.json" with { type: "json" };
+import schematicsTemplate from "./templates/collection_book_schematics0.json" with { type: "json" };
 
 type JsonObject = Record<string, unknown>;
 

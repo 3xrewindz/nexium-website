@@ -1,8 +1,8 @@
 import { Router } from "express";
-import { databaseHealth, one, query } from "./db";
-import { divisionMeta, getActiveSeason, arenaLeaderboard } from "./arena";
-import { effectiveRole } from "./security";
-import { handleError, pagination, route } from "./validate";
+import { databaseHealth, one, query } from "./db.js";
+import { divisionMeta, getActiveSeason, arenaLeaderboard } from "./arena.js";
+import { effectiveRole } from "./security.js";
+import { handleError, pagination, route } from "./validate.js";
 
 function siteSettings(value: any) {
   return {
