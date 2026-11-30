@@ -28,6 +28,7 @@ function WindowsGlyph() {
 
 const LINKS = [
   { key: "home", to: "/", label: "Home", end: true },
+  { key: "news", to: "/news", label: "News" },
   { key: "battle-pass", to: "/battle-pass", label: "Battle Pass" },
   { key: "launcher", to: "/download", label: "Launcher" },
   { key: "arena", to: "/leaderboard", label: "Arena" },
@@ -48,6 +49,8 @@ export function Nav() {
       ? "home"
       : location.pathname.startsWith("/battle-pass")
         ? "battle-pass"
+        : location.pathname.startsWith("/news")
+          ? "news"
         : location.pathname.startsWith("/download")
           ? "launcher"
           : location.pathname.startsWith("/leaderboard")

@@ -1,13 +1,35 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { adminApi } from "../../lib/api";
 import { formatDate } from "../../lib/format";
 import type { AdminContentPayload, AdminNewsPost } from "../../lib/types";
 
 type Notify = (message: string, tone?: "success" | "error") => void;
+type ContentTab = "announcement" | "news";
 
 function text(value: Record<string, unknown>, key: string, fallback = ""): string {
   const found = value[key];
   return typeof found === "string" ? found : fallback;
+}
+
+function toLocalInput(value: string | null | undefined): string {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
+  return local.toISOString().slice(0, 16);
+}
+
+function emptyForm(category: ContentTab) {
+  return {
+    title: "",
+    excerpt: "",
+    body_md: "",
+    coverImage: "",
+    category,
+    sortOrder: 0,
+    publishedAt: toLocalInput(new Date().toISOString()),
+    isPublished: true,
+  };
 }
 
 export function ContentPanel({ notify }: { notify: Notify }) {
@@ -15,7 +37,9 @@ export function ContentPanel({ notify }: { notify: Notify }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [tab, setTab] = useState<ContentTab>("announcement");
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [preview, setPreview] = useState(false);
   const [site, setSite] = useState({
     name: "NexiumFN",
     tagline: "",
@@ -24,13 +48,7 @@ export function ContentPanel({ notify }: { notify: Notify }) {
     maintenance: false,
     registrationOpen: true,
   });
-  const [news, setNews] = useState({
-    title: "",
-    excerpt: "",
-    body_md: "",
-    category: "announcement",
-    isPublished: true,
-  });
+  const [news, setNews] = useState(emptyForm("announcement"));
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -71,34 +89,51 @@ export function ContentPanel({ notify }: { notify: Notify }) {
     }
   };
 
+  const resetNews = (category: ContentTab = tab) => {
+    setEditingId(null);
+    setPreview(false);
+    setNews(emptyForm(category));
+  };
+
   const editNews = (post: AdminNewsPost) => {
+    const category: ContentTab = post.category === "announcement" ? "announcement" : "news";
+    setTab(category);
     setEditingId(post.id);
+    setPreview(true);
     setNews({
       title: post.title,
       excerpt: post.excerpt,
       body_md: post.body_md,
-      category: post.category,
+      coverImage: post.cover_image || "",
+      category,
+      sortOrder: Number(post.sort_order) || 0,
+      publishedAt: toLocalInput(post.published_at),
       isPublished: post.is_published,
     });
-  };
-
-  const resetNews = () => {
-    setEditingId(null);
-    setNews({ title: "", excerpt: "", body_md: "", category: "announcement", isPublished: true });
   };
 
   const saveNews = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true);
     try {
+      const payload = {
+        title: news.title.trim(),
+        excerpt: news.excerpt.trim(),
+        body_md: news.body_md,
+        coverImage: news.coverImage.trim(),
+        category: news.category,
+        sortOrder: Number(news.sortOrder) || 0,
+        ...(news.publishedAt ? { publishedAt: new Date(news.publishedAt).toISOString() } : {}),
+        isPublished: news.isPublished,
+      };
       if (editingId) {
-        await adminApi.updateNews(editingId, { ...news });
-        notify("Announcement updated.");
+        await adminApi.updateNews(editingId, payload);
+        notify(news.isPublished ? "Post updated and published." : "Draft updated.");
       } else {
-        await adminApi.createNews({ ...news });
-        notify("Announcement published.");
+        await adminApi.createNews(payload);
+        notify(news.isPublished ? "Post published. The launcher and website will use it." : "Draft created.");
       }
-      resetNews();
+      resetNews(news.category);
       await load();
     } catch (reason) {
       notify((reason as Error).message, "error");
@@ -111,7 +146,7 @@ export function ContentPanel({ notify }: { notify: Notify }) {
     setBusy(true);
     try {
       await adminApi.updateNews(post.id, { isPublished: !post.is_published });
-      notify(post.is_published ? "Announcement unpublished." : "Announcement published.");
+      notify(post.is_published ? "Post unpublished and removed from public feeds." : "Post published.");
       await load();
     } catch (reason) {
       notify((reason as Error).message, "error");
@@ -126,7 +161,7 @@ export function ContentPanel({ notify }: { notify: Notify }) {
     try {
       await adminApi.deleteNews(post.id);
       if (editingId === post.id) resetNews();
-      notify("Announcement deleted.");
+      notify("Post deleted and removed from public feeds.");
       await load();
     } catch (reason) {
       notify((reason as Error).message, "error");
@@ -135,9 +170,18 @@ export function ContentPanel({ notify }: { notify: Notify }) {
     }
   };
 
+  const posts = useMemo(() => {
+    const rows = content?.news ?? [];
+    return rows.filter((post) =>
+      tab === "announcement" ? post.category === "announcement" : post.category !== "announcement"
+    );
+  }, [content?.news, tab]);
+
   if (loading && !content) {
     return <div className="admin-loading-row">Loading website content…</div>;
   }
+
+  const previewDate = news.publishedAt ? formatDate(new Date(news.publishedAt).toISOString()) : "Unscheduled";
 
   return (
     <div className="admin-section">
@@ -222,14 +266,19 @@ export function ContentPanel({ notify }: { notify: Notify }) {
         <form className="admin-panel content-form" onSubmit={saveNews}>
           <div className="card-head-row">
             <div>
-              <h3>{editingId ? "Edit announcement" : "New announcement"}</h3>
-              <p className="muted">Published posts appear on the public news feed immediately.</p>
+              <h3>{editingId ? "Edit post" : "New post"}</h3>
+              <p className="muted">Announcements appear in the launcher. News appears on the website and in the launcher news feed.</p>
             </div>
-            {editingId && (
-              <button className="btn btn-ghost btn-xs" type="button" onClick={resetNews}>
-                Cancel edit
+            <div className="admin-actions">
+              <button className="btn btn-ghost btn-xs" type="button" onClick={() => setPreview((value) => !value)}>
+                {preview ? "Hide preview" : "Preview"}
               </button>
-            )}
+              {editingId && (
+                <button className="btn btn-ghost btn-xs" type="button" onClick={() => resetNews()}>
+                  Cancel edit
+                </button>
+              )}
+            </div>
           </div>
           <label className="field">
             <span>Title</span>
@@ -242,64 +291,135 @@ export function ContentPanel({ notify }: { notify: Notify }) {
           </label>
           <div className="content-form-row">
             <label className="field">
-              <span>Category</span>
-              <input
+              <span>Type</span>
+              <select
                 className="input"
                 value={news.category}
-                onChange={(event) => setNews({ ...news, category: event.target.value })}
-              />
+                onChange={(event) => setNews({ ...news, category: event.target.value as ContentTab })}
+              >
+                <option value="announcement">Announcement (launcher)</option>
+                <option value="news">News (website + launcher)</option>
+              </select>
             </label>
             <label className="field">
-              <span>Excerpt</span>
+              <span>Order (lower first)</span>
               <input
                 className="input"
-                value={news.excerpt}
-                onChange={(event) => setNews({ ...news, excerpt: event.target.value })}
+                type="number"
+                value={news.sortOrder}
+                onChange={(event) => setNews({ ...news, sortOrder: Number(event.target.value) })}
               />
             </label>
           </div>
           <label className="field">
-            <span>Body (Markdown)</span>
+            <span>Short description / excerpt</span>
+            <input
+              className="input"
+              value={news.excerpt}
+              onChange={(event) => setNews({ ...news, excerpt: event.target.value })}
+              maxLength={400}
+            />
+          </label>
+          <label className="field">
+            <span>Cover image URL</span>
+            <input
+              className="input"
+              type="url"
+              value={news.coverImage}
+              onChange={(event) => setNews({ ...news, coverImage: event.target.value })}
+              placeholder="https://…/image.png"
+            />
+          </label>
+          <label className="field">
+            <span>Article / announcement body (Markdown)</span>
             <textarea
               className="input"
-              rows={6}
+              rows={7}
               value={news.body_md}
               onChange={(event) => setNews({ ...news, body_md: event.target.value })}
             />
           </label>
-          <div className="check-row">
-            <input
-              id="news-published"
-              type="checkbox"
-              checked={news.isPublished}
-              onChange={(event) => setNews({ ...news, isPublished: event.target.checked })}
-            />
-            <label htmlFor="news-published">Published</label>
+          <div className="content-form-row">
+            <label className="field">
+              <span>Publication date</span>
+              <input
+                className="input"
+                type="datetime-local"
+                value={news.publishedAt}
+                onChange={(event) => setNews({ ...news, publishedAt: event.target.value })}
+              />
+            </label>
+            <div className="field">
+              <span>Visibility</span>
+              <div className="check-row">
+                <input
+                  id="news-published"
+                  type="checkbox"
+                  checked={news.isPublished}
+                  onChange={(event) => setNews({ ...news, isPublished: event.target.checked })}
+                />
+                <label htmlFor="news-published">Published</label>
+              </div>
+            </div>
           </div>
+
+          {preview && (
+            <div className="content-preview" aria-label="Post preview">
+              <span className="content-preview-label">Preview · {news.category}</span>
+              {news.coverImage && <img src={news.coverImage} alt="" />}
+              <h4>{news.title || "Untitled post"}</h4>
+              <small>{previewDate}</small>
+              <p>{news.excerpt || "No short description."}</p>
+              {news.body_md && <pre>{news.body_md}</pre>}
+            </div>
+          )}
+
           <button className="btn btn-primary" type="submit" disabled={busy}>
-            {busy ? "Saving…" : editingId ? "Update announcement" : "Publish announcement"}
+            {busy ? "Saving…" : editingId ? "Save changes" : news.isPublished ? "Publish post" : "Save draft"}
           </button>
         </form>
       </div>
 
       <div className="admin-toolbar" style={{ marginTop: 24 }}>
         <div>
-          <h3>Announcements</h3>
-          <p className="muted">{content?.news.length ?? 0} posts, including drafts.</p>
+          <h3>Published content</h3>
+          <p className="muted">{posts.length} posts in this section, including drafts.</p>
         </div>
-        <button className="btn btn-ghost btn-sm" type="button" disabled={busy} onClick={() => void load()}>
-          ↻ Refresh
-        </button>
+        <div className="admin-actions">
+          <button
+            className={`btn btn-ghost btn-sm ${tab === "announcement" ? "is-active" : ""}`}
+            type="button"
+            onClick={() => {
+              setTab("announcement");
+              if (!editingId) resetNews("announcement");
+            }}
+          >
+            Announcements
+          </button>
+          <button
+            className={`btn btn-ghost btn-sm ${tab === "news" ? "is-active" : ""}`}
+            type="button"
+            onClick={() => {
+              setTab("news");
+              if (!editingId) resetNews("news");
+            }}
+          >
+            News
+          </button>
+          <button className="btn btn-ghost btn-sm" type="button" disabled={busy} onClick={() => void load()}>
+            ↻ Refresh
+          </button>
+        </div>
       </div>
       <div className="table-card">
         <div className="data-table content-news-table">
           <div className="data-row data-head">
             <span>Post</span>
-            <span>Category</span>
-            <span>Published</span>
+            <span>Type</span>
+            <span>Schedule</span>
             <span>Actions</span>
           </div>
-          {content?.news.map((post) => (
+          {posts.map((post) => (
             <div className="data-row" key={post.id}>
               <span className="data-player">
                 <span>
@@ -307,7 +427,9 @@ export function ContentPanel({ notify }: { notify: Notify }) {
                   <small>{post.slug}</small>
                 </span>
               </span>
-              <span className="admin-muted">{post.category}</span>
+              <span className="admin-muted">
+                {post.category} · #{post.sort_order ?? 0}
+              </span>
               <span>
                 <span className={`badge ${post.is_published ? "badge-ok" : "badge-muted"}`}>
                   {post.is_published ? formatDate(post.published_at) : "Draft"}
@@ -326,7 +448,7 @@ export function ContentPanel({ notify }: { notify: Notify }) {
               </span>
             </div>
           ))}
-          {content?.news.length === 0 && <div className="admin-loading-row">No announcements yet.</div>}
+          {posts.length === 0 && <div className="admin-loading-row">No {tab === "announcement" ? "announcements" : "news posts"} yet.</div>}
         </div>
       </div>
     </div>

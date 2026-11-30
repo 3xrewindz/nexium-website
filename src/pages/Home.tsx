@@ -98,12 +98,17 @@ export function Home() {
             <h2>
               Latest <em>announcement</em>
             </h2>
-            <div className="echo-news-card">
+            <Link className="echo-news-card" to={`/news/${news[0].slug}`}>
               <div>
                 <span className="echo-news-date">{formatDate(news[0].published_at)}</span>
                 <h3>{news[0].title}</h3>
                 <p>{news[0].excerpt || "Open the launcher or Discord for the full update."}</p>
               </div>
+            </Link>
+            <div className="echo-center">
+              <Link className="btn btn-ghost" to="/news">
+                Read all news
+              </Link>
             </div>
           </div>
         </section>

@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { one } from "./db.js";
+import { one, query } from "./db.js";
 import { gameBuild, siteOrigin } from "./config.js";
 import { noStore, rateLimit, requireAuth } from "./security.js";
 import { asString, optionalString, route } from "./validate.js";
@@ -31,33 +31,126 @@ export default function launcherRoutes(): Router {
   router.get(
     "/announcements",
     route(async (_req, res) => {
-      const [post, settings] = await Promise.all([
-        one<{ title: string; excerpt: string; body_md: string; published_at: Date }>(
-          `SELECT title, excerpt, body_md, published_at
+      const [posts, settings] = await Promise.all([
+        query<{
+          id: string;
+          title: string;
+          excerpt: string;
+          body_md: string;
+          cover_image: string | null;
+          sort_order: number;
+          published_at: Date;
+          updated_at: Date;
+        }>(
+          `SELECT id, title, excerpt, body_md, cover_image, sort_order, published_at, updated_at
              FROM news_posts
             WHERE is_published = true AND category = 'announcement'
-            ORDER BY published_at DESC LIMIT 1`
+            ORDER BY sort_order ASC, published_at DESC LIMIT 20`
         ),
         one<{ value: any }>(`SELECT value FROM platform_settings WHERE key = 'site'`),
       ]);
       const maintenance = Boolean(settings?.value?.maintenance);
-      const text = post
-        ? (post.excerpt || post.body_md || post.title).replace(/[*_`#>]/g, "").trim().slice(0, 900)
-        : "";
+      const announcements = posts.rows.map((post) => ({
+        id: post.id,
+        title: post.title,
+        summary: (post.excerpt || post.body_md || post.title).replace(/[*_`#>]/g, "").trim().slice(0, 300),
+        body: post.body_md || post.excerpt || "",
+        image: post.cover_image || null,
+        sortOrder: post.sort_order,
+        publishedAt: post.published_at,
+        updatedAt: post.updated_at,
+      }));
+      const latest = announcements[0];
+      noStore(res);
       res.json({
-        announcement: post
-          ? {
-              title: post.title,
-              text,
-              publishedAt: post.published_at,
-            }
+        // Keep the old single-announcement field for launchers that have not
+        // updated yet; new launchers use the full ordered list.
+        announcement: latest
+          ? { title: latest.title, text: latest.summary, image: latest.image, publishedAt: latest.publishedAt }
           : null,
+        announcements,
         maintenance,
         maintenanceMessage: maintenance
           ? "NexiumFN is in maintenance mode. Your account and data are safe; check back shortly."
           : "",
       });
     }, "launcher-announcements")
+  );
+
+  router.get(
+    "/news",
+    route(async (_req, res) => {
+      const posts = await query<{
+        id: string;
+        slug: string;
+        title: string;
+        excerpt: string;
+        body_md: string;
+        cover_image: string | null;
+        category: string;
+        sort_order: number;
+        published_at: Date;
+        updated_at: Date;
+      }>(
+        `SELECT id, slug, title, excerpt, body_md, cover_image, category, sort_order, published_at, updated_at
+           FROM news_posts
+          WHERE is_published = true AND category <> 'announcement'
+          ORDER BY sort_order ASC, published_at DESC LIMIT 30`
+      );
+      noStore(res);
+      res.json({
+        posts: posts.rows.map((post) => ({
+          id: post.id,
+          slug: post.slug,
+          title: post.title,
+          excerpt: post.excerpt,
+          body: post.body_md,
+          image: post.cover_image || null,
+          category: post.category,
+          sortOrder: post.sort_order,
+          publishedAt: post.published_at,
+          updatedAt: post.updated_at,
+        })),
+      });
+    }, "launcher-news")
+  );
+
+  const REGIONS = ["NAE", "NAW", "NAC", "EU"] as const;
+
+  router.get(
+    "/preferences",
+    requireAuth,
+    route(async (req, res) => {
+      const row = await one<{ launcher: any }>(
+        `SELECT launcher FROM user_settings WHERE user_id = $1`,
+        [req.auth!.id]
+      );
+      const region = REGIONS.includes(row?.launcher?.region) ? row?.launcher?.region || "NAE" : "NAE";
+      noStore(res);
+      res.json({ region });
+    }, "launcher-preferences")
+  );
+
+  router.patch(
+    "/preferences",
+    requireAuth,
+    route(async (req, res) => {
+      const region = String(req.body.region || "").toUpperCase();
+      if (!REGIONS.includes(region as (typeof REGIONS)[number])) {
+        res.status(400).json({ error: "region must be NAE, NAW, NAC or EU" });
+        return;
+      }
+      await query(
+        `INSERT INTO user_settings (user_id, launcher)
+         VALUES ($1, jsonb_build_object('region', $2::text))
+         ON CONFLICT (user_id) DO UPDATE SET
+           launcher = jsonb_set(COALESCE(user_settings.launcher, '{}'::jsonb), '{region}', to_jsonb($2::text), true),
+           updated_at = now()`,
+        [req.auth!.id, region]
+      );
+      noStore(res);
+      res.json({ ok: true, region });
+    }, "launcher-preferences-set")
   );
 
   router.get(

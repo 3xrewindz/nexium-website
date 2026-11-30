@@ -40,6 +40,23 @@ import {
   ValidationError,
 } from "./validate.js";
 
+function optionalDate(value: unknown, field: string): string | undefined {
+  if (value === undefined || value === null || value === "") return undefined;
+  if (typeof value !== "string") throw new ValidationError(`${field} must be a date`);
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) throw new ValidationError(`${field} must be a valid date`);
+  return date.toISOString();
+}
+
+function optionalSortOrder(value: unknown): number | undefined {
+  if (value === undefined || value === null || value === "") return undefined;
+  const number = Number(value);
+  if (!Number.isInteger(number) || number < -100000 || number > 100000) {
+    throw new ValidationError("sortOrder must be an integer between -100000 and 100000");
+  }
+  return number;
+}
+
 function adminUser(row: any) {
   return {
     id: row.id,
@@ -397,8 +414,9 @@ export default function adminRoutes(): Router {
     "/news",
     route(async (_req, res) => {
       const rows = await query(
-        `SELECT id, slug, title, excerpt, body_md, cover_image, category, is_published, published_at, created_at
-           FROM news_posts ORDER BY published_at DESC`
+        `SELECT id, slug, title, excerpt, body_md, cover_image, category, sort_order,
+                is_published, published_at, created_at, updated_at
+           FROM news_posts ORDER BY sort_order ASC, published_at DESC`
       );
       noStore(res);
       res.json({ posts: rows.rows });
@@ -419,10 +437,12 @@ export default function adminRoutes(): Router {
       const category = optionalString(req.body.category, "category", 32) || "news";
       const published = req.body.isPublished !== false;
       const coverImage = optionalString(req.body.coverImage, "coverImage", 500) || null;
+      const publishedAt = optionalDate(req.body.publishedAt, "publishedAt");
+      const sortOrder = optionalSortOrder(req.body.sortOrder) ?? 0;
       const row = await one(
-        `INSERT INTO news_posts (slug, title, excerpt, body_md, cover_image, category, author_id, is_published, published_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8, now()) RETURNING *`,
-        [slug, title, excerpt, body, coverImage, category, req.auth!.id, published]
+        `INSERT INTO news_posts (slug, title, excerpt, body_md, cover_image, category, sort_order, author_id, is_published, published_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9, COALESCE($10, now())) RETURNING *`,
+        [slug, title, excerpt, body, coverImage, category, sortOrder, req.auth!.id, published, publishedAt ?? null]
       );
       await audit(req.auth!.id, "news.create", "news", (row as any).id, { title }, requestIp(req));
       res.status(201).json({ post: row });
@@ -443,8 +463,10 @@ export default function adminRoutes(): Router {
            excerpt = COALESCE($3, excerpt),
            body_md = COALESCE($4, body_md),
            category = COALESCE($5, category),
-           cover_image = COALESCE($6, cover_image),
-           is_published = COALESCE($7, is_published),
+           cover_image = CASE WHEN $6::boolean THEN $7 ELSE cover_image END,
+           is_published = COALESCE($8, is_published),
+           sort_order = COALESCE($9, sort_order),
+           published_at = COALESCE($10, published_at),
            updated_at = now()
          WHERE id = $1 RETURNING *`,
         [
@@ -453,8 +475,11 @@ export default function adminRoutes(): Router {
           optionalString(req.body.excerpt, "excerpt", 400) ?? null,
           optionalString(req.body.body_md, "body", 40000) ?? null,
           optionalString(req.body.category, "category", 32) ?? null,
-          optionalString(req.body.coverImage, "coverImage", 500) ?? null,
+          req.body.coverImage !== undefined,
+          optionalString(req.body.coverImage, "coverImage", 500) || null,
           typeof req.body.isPublished === "boolean" ? req.body.isPublished : null,
+          optionalSortOrder(req.body.sortOrder) ?? null,
+          optionalDate(req.body.publishedAt, "publishedAt") ?? null,
         ]
       );
       await audit(req.auth!.id, "news.update", "news", req.params.id, {}, requestIp(req));
@@ -699,8 +724,9 @@ export default function adminRoutes(): Router {
         one<{ value: any }>(`SELECT value FROM platform_settings WHERE key = 'game_build'`),
         one<{ value: any }>(`SELECT value FROM platform_settings WHERE key = 'downloads'`),
         query(
-          `SELECT id, slug, title, excerpt, body_md, cover_image, category, is_published, published_at
-             FROM news_posts ORDER BY published_at DESC`
+          `SELECT id, slug, title, excerpt, body_md, cover_image, category, sort_order,
+                  is_published, published_at, updated_at
+             FROM news_posts ORDER BY sort_order ASC, published_at DESC`
         ),
         query(`SELECT id, version, channel, is_current, published_at FROM launcher_releases ORDER BY published_at DESC`),
         getActiveSeason(),

@@ -46,9 +46,9 @@ export default function publicRoutes(): Router {
       const { limit, offset } = pagination(req);
       const [rows, total] = await Promise.all([
         query(
-          `SELECT id, slug, title, excerpt, cover_image, category, published_at
+          `SELECT id, slug, title, excerpt, cover_image, category, sort_order, published_at
              FROM news_posts WHERE is_published = true
-            ORDER BY published_at DESC LIMIT $1 OFFSET $2`,
+            ORDER BY sort_order ASC, published_at DESC LIMIT $1 OFFSET $2`,
           [limit, offset]
         ),
         one<{ count: number }>(`SELECT count(*)::int AS count FROM news_posts WHERE is_published = true`),

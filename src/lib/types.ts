@@ -134,9 +134,11 @@ export interface AdminNewsPost {
   body_md: string;
   cover_image: string | null;
   category: string;
+  sort_order: number;
   is_published: boolean;
   published_at: string;
   created_at?: string;
+  updated_at?: string;
 }
 
 export interface AdminContentPayload {

@@ -112,10 +112,47 @@ export const publicApi = {
   },
   season: () => request<ArenaSeasonPayload>("/arena/season", { auth: false }),
   news: () =>
-    request<{ posts: Array<{ id: string; slug: string; title: string; excerpt: string; published_at: string }> }>(
+    request<{
+      posts: Array<{
+        id: string;
+        slug: string;
+        title: string;
+        excerpt: string;
+        cover_image?: string | null;
+        category?: string;
+        sort_order?: number;
+        published_at: string;
+      }>;
+    }>(
       "/news?limit=3",
       { auth: false }
     ),
+  newsPosts: (limit = 30) =>
+    request<{
+      posts: Array<{
+        id: string;
+        slug: string;
+        title: string;
+        excerpt: string;
+        cover_image: string | null;
+        category: string;
+        published_at: string;
+      }>;
+    }>(`/news?limit=${limit}`, { auth: false }),
+  newsPost: (slug: string) =>
+    request<{
+      post: {
+        id: string;
+        slug: string;
+        title: string;
+        excerpt: string;
+        body_md: string;
+        cover_image: string | null;
+        category: string;
+        published_at: string;
+        author: string | null;
+      };
+    }>(`/news/${encodeURIComponent(slug)}`, { auth: false }),
 };
 
 export const authApi = {
@@ -289,10 +326,25 @@ export const adminApi = {
     slug?: string;
     excerpt?: string;
     body_md?: string;
+    coverImage?: string;
     category?: string;
+    sortOrder?: number;
+    publishedAt?: string;
     isPublished?: boolean;
   }) => request<{ post: AdminNewsPost }>("/admin/news", { method: "POST", body: input }),
-  updateNews: (id: string, input: Partial<{ title: string; excerpt: string; body_md: string; category: string; isPublished: boolean }>) =>
+  updateNews: (
+    id: string,
+    input: Partial<{
+      title: string;
+      excerpt: string;
+      body_md: string;
+      coverImage: string;
+      category: string;
+      sortOrder: number;
+      publishedAt: string;
+      isPublished: boolean;
+    }>
+  ) =>
     request<{ post: AdminNewsPost }>(`/admin/news/${id}`, { method: "PATCH", body: input }),
   deleteNews: (id: string) => request<{ ok: boolean }>(`/admin/news/${id}`, { method: "DELETE" }),
   triageError: (id: string, status: "open" | "triaged" | "fixed" | "ignored") =>
