@@ -29,6 +29,38 @@ export default function launcherRoutes(): Router {
   );
 
   router.get(
+    "/announcements",
+    route(async (_req, res) => {
+      const [post, settings] = await Promise.all([
+        one<{ title: string; excerpt: string; body_md: string; published_at: Date }>(
+          `SELECT title, excerpt, body_md, published_at
+             FROM news_posts
+            WHERE is_published = true AND category = 'announcement'
+            ORDER BY published_at DESC LIMIT 1`
+        ),
+        one<{ value: any }>(`SELECT value FROM platform_settings WHERE key = 'site'`),
+      ]);
+      const maintenance = Boolean(settings?.value?.maintenance);
+      const text = post
+        ? (post.excerpt || post.body_md || post.title).replace(/[*_`#>]/g, "").trim().slice(0, 900)
+        : "";
+      res.json({
+        announcement: post
+          ? {
+              title: post.title,
+              text,
+              publishedAt: post.published_at,
+            }
+          : null,
+        maintenance,
+        maintenanceMessage: maintenance
+          ? "NexiumFN is in maintenance mode. Your account and data are safe; check back shortly."
+          : "",
+      });
+    }, "launcher-announcements")
+  );
+
+  router.get(
     "/latest",
     route(async (req, res) => {
       const channel = ["stable", "beta"].includes(String(req.query.channel))

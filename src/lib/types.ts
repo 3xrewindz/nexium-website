@@ -241,6 +241,39 @@ export interface LauncherRelease {
   published_at: string;
 }
 
+export interface AdminShopItem {
+  id: string;
+  rotation_id: string;
+  template_id: string;
+  name: string;
+  item_type: string;
+  rarity: string;
+  section: "daily" | "weekly";
+  price: number;
+  sort_order: number;
+  metadata: Record<string, unknown> & { icon?: string | null };
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AdminShopRotation {
+  id: string;
+  title: string;
+  status: "draft" | "published" | "archived";
+  revision: number;
+  notes: string;
+  published_at: string | null;
+  created_at: string;
+  updated_at: string;
+  items: AdminShopItem[];
+}
+
+export interface AdminShopPayload {
+  published: AdminShopRotation | null;
+  draft: AdminShopRotation | null;
+  events: Array<{ id: string; action: string; details: Record<string, unknown>; created_at: string; actor: string | null }>;
+}
+
 export interface AuthResult {
   accessToken: string;
   refreshToken?: string;
@@ -260,4 +293,59 @@ export interface DiscordConfig {
   secretConfigured: boolean;
   /** Server-issued state, also stored in an HttpOnly cookie for validation. */
   state?: string | null;
+}
+
+
+export interface BattlePassReward {
+  key: string;
+  id: string;
+  track: "free" | "paid";
+  tier: number;
+  templateId: string;
+  name: string;
+  quantity: number;
+  icon: string | null;
+  claimed: boolean;
+  claimable: boolean;
+}
+
+export interface BattlePassState {
+  season: number;
+  seasonName: string;
+  free: boolean;
+  bookPurchased: boolean;
+  level: number;
+  totalXp: number;
+  xpPerTier: number;
+  xpIntoLevel: number;
+  balance: number;
+  claimedCount: number;
+  claimableCount: number;
+  rewards: BattlePassReward[];
+}
+
+export interface RewardProfile {
+  balance: number;
+  winStreak: number;
+  matches: Array<{
+    match_key: string;
+    playlist: string;
+    placement: number;
+    eliminations: number;
+    victory: boolean;
+    streak_after: number;
+    vbucks_earned: number;
+    balance_after: number;
+    battle_pass_xp: number;
+    battle_pass_level: number;
+    created_at: string;
+  }>;
+  transactions: Array<{
+    kind: string;
+    amount: number;
+    balance_after: number;
+    description: string;
+    created_at: string;
+  }>;
+  rules: { elimination: number; victory: number; winStreak: number; note: string };
 }

@@ -64,10 +64,30 @@ export function platformSecret(): string {
   return secret;
 }
 
-/** The database role is presented honestly, but only allowlisted Discord IDs are administrators. */
+/**
+ * Owners come from the deployment allowlist. The separate Discord whitelist is
+ * persisted in admin_whitelist and is synchronised into users.role by
+ * ensureAdminRoleFor; requireAdmin re-checks both sources on every request.
+ */
 export function effectiveRole(row: Pick<UserRow, "role" | "discord_id">): Role {
   if (isAdminDiscordId(row.discord_id)) return "admin";
-  return row.role === "admin" ? "player" : row.role;
+  return row.role;
+}
+
+/** The revocable website administrator whitelist, separate from the owners. */
+export async function isWhitelistedAdmin(discordId: string | null | undefined): Promise<boolean> {
+  if (!discordId || !/^\d{16,21}$/.test(discordId)) return false;
+  const row = await one(
+    `SELECT 1 FROM admin_whitelist WHERE discord_id = $1 AND revoked_at IS NULL`,
+    [discordId]
+  );
+  return Boolean(row);
+}
+
+/** Server-side authority check: permanent owners or an active whitelist row. */
+export async function isActiveAdminDiscordId(discordId: string | null | undefined): Promise<boolean> {
+  if (isAdminDiscordId(discordId)) return true;
+  return isWhitelistedAdmin(discordId);
 }
 
 export function toAuthUser(row: UserRow): AuthUser {
@@ -148,7 +168,7 @@ export async function loadUserById(id: string): Promise<UserRow | null> {
 }
 
 export async function ensureAdminRoleFor(user: UserRow): Promise<UserRow> {
-  const shouldBeAdmin = isAdminDiscordId(user.discord_id);
+  const shouldBeAdmin = await isActiveAdminDiscordId(user.discord_id);
   if (shouldBeAdmin && user.role !== "admin") {
     await query(`UPDATE users SET role = 'admin', updated_at = now() WHERE id = $1`, [user.id]);
     return (await loadUserById(user.id)) ?? { ...user, role: "admin" };
@@ -192,10 +212,11 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   }
 }
 
-/** Reloads the account and checks the server-side allowlist on every admin request. */
+/** Reloads the account and re-checks owners plus the active whitelist every time. */
 export async function requireAdmin(req: Request, res: Response, next: NextFunction): Promise<void> {
   await requireAuth(req, res, async () => {
-    if (!req.auth || !isAdminDiscordId(req.auth.discordId)) {
+    const active = req.auth ? await isActiveAdminDiscordId(req.auth.discordId) : false;
+    if (!req.auth || !active) {
       res.status(403).json({ error: "Administrator access required" });
       return;
     }

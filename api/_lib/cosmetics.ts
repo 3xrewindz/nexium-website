@@ -23,7 +23,7 @@ export async function cosmeticsCatalog(force = false): Promise<CosmeticCatalogIt
   let response: Response;
   try {
     response = await fetch("https://fortnite-api.com/v2/cosmetics/br?language=en", {
-      headers: { Accept: "application/json", "User-Agent": "Nexium/1.0" },
+      headers: { Accept: "application/json", "User-Agent": "NexiumFN/1.0" },
       signal: AbortSignal.timeout(8_000),
     });
   } catch (error) {
@@ -47,6 +47,12 @@ export async function cosmeticsCatalog(force = false): Promise<CosmeticCatalogIt
     const backendValue = String(row?.type?.backendValue || "").trim();
     const id = String(row?.id || "").trim();
     if (!backendValue || !id) continue;
+    // Only grant cosmetics the 12.50 client actually ships with.
+    if (!backendValue.startsWith("Athena")) continue;
+    const chapter = Number(row?.introduction?.chapter);
+    const season = Number(row?.introduction?.season);
+    if (Number.isFinite(chapter) && chapter > 2) continue;
+    if (chapter === 2 && Number.isFinite(season) && season > 2) continue;
     const templateId = `${backendValue}:${id}`;
     if (seen.has(templateId)) continue;
     seen.add(templateId);

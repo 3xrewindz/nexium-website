@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link, NavLink } from "react-router-dom";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { Avatar } from "./Avatar";
 import { Logo } from "./Logo";
@@ -26,10 +26,72 @@ function WindowsGlyph() {
   );
 }
 
+const LINKS = [
+  { key: "home", to: "/", label: "Home", end: true },
+  { key: "battle-pass", to: "/battle-pass", label: "Battle Pass" },
+  { key: "launcher", to: "/download", label: "Launcher" },
+  { key: "arena", to: "/leaderboard", label: "Arena" },
+  { key: "faq", to: "/faq", label: "FAQ" },
+] as const;
+
 export function Nav() {
   const { user, isAdmin, login, logout } = useAuth();
+  const location = useLocation();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const navLinks = useRef<HTMLElement | null>(null);
+  const linkRefs = useRef<Record<string, HTMLAnchorElement | null>>({});
+  const [indicator, setIndicator] = useState({ left: 0, width: 0, visible: false });
+
+  const activeKey =
+    location.pathname === "/"
+      ? "home"
+      : location.pathname.startsWith("/battle-pass")
+        ? "battle-pass"
+        : location.pathname.startsWith("/download")
+          ? "launcher"
+          : location.pathname.startsWith("/leaderboard")
+            ? "arena"
+            : location.pathname.startsWith("/faq")
+              ? "faq"
+              : location.pathname.startsWith("/admin")
+                ? "admin"
+                : "";
+
+  const moveIndicator = useCallback(() => {
+    const container = navLinks.current;
+    const target = linkRefs.current[activeKey];
+    if (!container || !target) {
+      setIndicator((value) => (value.visible ? { ...value, visible: false } : value));
+      return;
+    }
+    const containerRect = container.getBoundingClientRect();
+    const targetRect = target.getBoundingClientRect();
+    setIndicator({
+      left: targetRect.left - containerRect.left + container.scrollLeft,
+      width: targetRect.width,
+      visible: targetRect.width > 0,
+    });
+  }, [activeKey]);
+
+  useEffect(() => {
+    setOpen(false);
+    setError(null);
+    const frame = window.requestAnimationFrame(moveIndicator);
+    return () => window.cancelAnimationFrame(frame);
+  }, [location.pathname, location.hash, moveIndicator]);
+
+  useEffect(() => {
+    window.addEventListener("resize", moveIndicator);
+    const container = navLinks.current;
+    const observer = container ? new ResizeObserver(moveIndicator) : null;
+    if (container) observer?.observe(container);
+    document.fonts?.ready.then(moveIndicator).catch(() => undefined);
+    return () => {
+      window.removeEventListener("resize", moveIndicator);
+      observer?.disconnect();
+    };
+  }, [moveIndicator]);
 
   const signIn = async () => {
     setError(null);
@@ -48,27 +110,40 @@ export function Nav() {
           <Logo />
         </Link>
 
-        <nav className={`nav-links ${open ? "is-open" : ""}`.trim()} aria-label="Main">
-          <NavLink to="/" end onClick={() => setOpen(false)}>
-            Home
-          </NavLink>
-          <Link to="/#season" onClick={() => setOpen(false)}>
-            Battle Pass
-          </Link>
-          <Link to="/#launcher" onClick={() => setOpen(false)}>
-            Launcher
-          </Link>
-          <Link to="/#arena" onClick={() => setOpen(false)}>
-            Arena
-          </Link>
-          <Link to="/#faq" onClick={() => setOpen(false)}>
-            FAQ
-          </Link>
+        <nav
+          ref={navLinks}
+          className={`nav-links ${open ? "is-open" : ""}`.trim()}
+          aria-label="Main"
+        >
+          {LINKS.map((item) => (
+            <NavLink
+              key={item.key}
+              to={item.to}
+              end={"end" in item ? item.end : undefined}
+              ref={(node) => {
+                linkRefs.current[item.key] = node;
+              }}
+              onClick={() => setOpen(false)}
+            >
+              {item.label}
+            </NavLink>
+          ))}
           {isAdmin && (
-            <NavLink to="/admin" onClick={() => setOpen(false)}>
+            <NavLink
+              to="/admin"
+              ref={(node) => {
+                linkRefs.current.admin = node;
+              }}
+              onClick={() => setOpen(false)}
+            >
               Admin
             </NavLink>
           )}
+          <span
+            className={`nav-indicator ${indicator.visible ? "is-visible" : ""}`.trim()}
+            style={{ transform: `translateX(${indicator.left}px)`, width: `${indicator.width}px` }}
+            aria-hidden="true"
+          />
           {!user && (
             <button className="nav-mobile-signin" type="button" onClick={() => void signIn()}>
               <DiscordGlyph /> Sign in with Discord

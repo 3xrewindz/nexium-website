@@ -3,10 +3,11 @@ import { databaseHealth, one, query } from "./db.js";
 import { divisionMeta, getActiveSeason, arenaLeaderboard } from "./arena.js";
 import { effectiveRole } from "./security.js";
 import { handleError, pagination, route } from "./validate.js";
+import { getPublishedRotation } from "./shop.js";
 
 function siteSettings(value: any) {
   return {
-    name: value?.name ?? "Nexium",
+    name: value?.name ?? "NexiumFN",
     tagline: value?.tagline ?? "Chapter 2 Season 2. 12.50. Rebuilt.",
     discordUrl: value?.discordUrl ?? "",
     supportEmail: value?.supportEmail ?? "",
@@ -72,6 +73,33 @@ export default function publicRoutes(): Router {
       }
       res.json({ post });
     }, "news-post")
+  );
+
+  router.get(
+    "/shop",
+    route(async (_req, res) => {
+      const rotation = await getPublishedRotation();
+      res.json({
+        rotation: rotation
+          ? {
+              id: rotation.id,
+              title: rotation.title,
+              revision: rotation.revision,
+              publishedAt: rotation.published_at,
+              updatedAt: rotation.updated_at,
+            }
+          : null,
+        items: (rotation?.items ?? []).map((item) => ({
+          id: item.id,
+          templateId: item.template_id,
+          name: item.name,
+          type: item.item_type,
+          rarity: item.rarity,
+          section: item.section,
+          price: item.price,
+        })),
+      });
+    }, "shop")
   );
 
   router.get(

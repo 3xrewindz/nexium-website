@@ -106,6 +106,7 @@ html:has(.echo-home) {
 }
 
 .echo-nav .nav-links {
+  position: relative;
   gap: 2px;
 }
 
@@ -125,15 +126,24 @@ html:has(.echo-home) {
 }
 
 .echo-nav .nav-links a.active::after {
-  content: "";
+  content: none;
+}
+
+.echo-nav .nav-indicator {
   position: absolute;
-  left: 50%;
+  left: 0;
   bottom: -1px;
-  width: 24px;
+  z-index: 1;
   height: 2px;
   border-radius: 2px;
   background: var(--echo-flare);
-  translate: -50% 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), width 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease;
+}
+
+.echo-nav .nav-indicator.is-visible {
+  opacity: 1;
 }
 
 .echo-nav .nav-actions {
@@ -659,6 +669,11 @@ html:has(.echo-home) {
   transition: border-color 180ms ease, background 180ms ease;
 }
 
+a.echo-feature {
+  color: inherit;
+  text-decoration: none;
+}
+
 .echo-feature:hover {
   border-color: var(--echo-line-strong);
   background: rgba(21, 26, 39, 0.82);
@@ -926,6 +941,10 @@ html:has(.echo-home) {
   }
 
   .echo-nav .nav-links a.active::after {
+    display: none;
+  }
+
+  .echo-nav .nav-indicator {
     display: none;
   }
 

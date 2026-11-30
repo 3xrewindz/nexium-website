@@ -7,7 +7,9 @@ import { publicApi } from "./lib/api";
 import { AccountPage } from "./pages/AccountPage";
 import { AdminPage } from "./pages/AdminPage";
 import { AuthCallbackPage } from "./pages/AuthCallbackPage";
+import { BattlePassPage } from "./pages/BattlePassPage";
 import { DownloadPage } from "./pages/DownloadPage";
+import { FaqPage } from "./pages/FaqPage";
 import { Home } from "./pages/Home";
 import { LeaderboardPage } from "./pages/LeaderboardPage";
 import { NotFound } from "./pages/NotFound";
@@ -42,8 +44,10 @@ export default function App() {
       <Nav />
       <Routes>
         <Route path="/" element={<Home />} />
+        <Route path="/battle-pass" element={<BattlePassPage />} />
         <Route path="/leaderboard" element={<LeaderboardPage />} />
         <Route path="/download" element={<DownloadPage />} />
+        <Route path="/faq" element={<FaqPage />} />
         <Route path="/account" element={<AccountPage />} />
         <Route path="/admin" element={<AdminPage />} />
         <Route path="/auth/callback" element={<AuthCallbackPage />} />

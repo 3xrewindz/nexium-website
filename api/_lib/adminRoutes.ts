@@ -12,6 +12,18 @@ import {
 import { cosmeticsCatalog, grantCosmetics } from "./cosmetics.js";
 import { adminDiscordIds, isAdminDiscordId } from "./config.js";
 import {
+  discardDraft,
+  ensureDraft,
+  getDraftRotation,
+  getPublishedRotation,
+  attachShopIcons,
+  loadRotation,
+  sendRotationWebhook,
+  validateShopItem,
+  type ShopItemRow,
+  type ShopRotationView,
+} from "./shop.js";
+import {
   effectiveRole,
   hashPassword,
   noStore,
@@ -748,6 +760,235 @@ export default function adminRoutes(): Router {
       await audit(req.auth!.id, "settings.update", "setting", req.params.key, value, requestIp(req));
       res.json({ setting: row });
     }, "admin-setting-update")
+  );
+
+  router.get(
+    "/shop",
+    route(async (_req, res) => {
+      const catalog = await cosmeticsCatalog().catch(() => []);
+      const [published, draft, events] = await Promise.all([
+        getPublishedRotation(),
+        getDraftRotation(),
+        query(
+          `SELECT e.id, e.action, e.details, e.created_at, u.username AS actor
+             FROM shop_rotation_events e LEFT JOIN users u ON u.id = e.actor_id
+            ORDER BY e.created_at DESC LIMIT 50`
+        ),
+      ]);
+      noStore(res);
+      res.json({
+        published: attachShopIcons(published, catalog),
+        draft: attachShopIcons(draft, catalog),
+        events: events.rows,
+      });
+    }, "admin-shop")
+  );
+
+  router.get(
+    "/shop/resolve",
+    route(async (req, res) => {
+      const templateId = String(req.query.templateId || "").trim();
+      if (!templateId) throw new ValidationError("templateId is required");
+      const catalog = await cosmeticsCatalog();
+      const found = catalog.find((item) => item.templateId.toLowerCase() === templateId.toLowerCase());
+      if (!found) {
+        res.status(404).json({
+          error:
+            "That template ID is not in the catalogue. Check the ID, or refresh the catalogue and try again.",
+        });
+        return;
+      }
+      noStore(res);
+      res.json({ item: found });
+    }, "admin-shop-resolve")
+  );
+
+  router.post(
+    "/shop/draft",
+    route(async (req, res) => {
+      const draft = await ensureDraft(req.auth!.id);
+      await audit(req.auth!.id, "shop.draft.create", "shop_rotation", draft.id, {
+        revision: draft.revision,
+      }, requestIp(req));
+      noStore(res);
+      res.json({ draft });
+    }, "admin-shop-draft")
+  );
+
+  router.delete(
+    "/shop/draft",
+    route(async (req, res) => {
+      const removed = await discardDraft(req.auth!.id);
+      if (!removed) {
+        res.status(404).json({ error: "There is no draft rotation" });
+        return;
+      }
+      await audit(req.auth!.id, "shop.draft.discard", "shop_rotation", "draft", {}, requestIp(req));
+      res.json({ ok: true });
+    }, "admin-shop-draft-discard")
+  );
+
+  router.post(
+    "/shop/items",
+    route(async (req, res) => {
+      const draft = await ensureDraft(req.auth!.id);
+      const item = validateShopItem(req.body);
+      const duplicate = await one(
+        `SELECT id FROM shop_items WHERE rotation_id = $1 AND template_id = $2`,
+        [draft.id, item.templateId]
+      );
+      if (duplicate) throw new ValidationError("That cosmetic is already in the draft rotation");
+      const max = await one<{ value: number }>(
+        `SELECT COALESCE(MAX(sort_order), 0)::int AS value FROM shop_items WHERE rotation_id = $1 AND section = $2`,
+        [draft.id, item.section]
+      );
+      const inserted = await query<ShopItemRow>(
+        `INSERT INTO shop_items
+           (rotation_id, template_id, name, item_type, rarity, section, price, sort_order, metadata)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb)
+         RETURNING *`,
+        [
+          draft.id,
+          item.templateId,
+          item.name,
+          item.itemType,
+          item.rarity,
+          item.section,
+          item.price,
+          (max?.value ?? 0) + 1,
+          JSON.stringify(item.metadata),
+        ]
+      );
+      await query(
+        `INSERT INTO shop_rotation_events (rotation_id, actor_id, action, details)
+         VALUES ($1,$2,'item.added',$3::jsonb)`,
+        [draft.id, req.auth!.id, JSON.stringify({ item: inserted.rows[0] })]
+      );
+      await audit(req.auth!.id, "shop.item.add", "shop_item", inserted.rows[0].id, {
+        rotationId: draft.id,
+        templateId: item.templateId,
+        price: item.price,
+      }, requestIp(req));
+      noStore(res);
+      res.status(201).json({ item: inserted.rows[0], draft: await loadRotation(draft.id) });
+    }, "admin-shop-item-create")
+  );
+
+  router.patch(
+    "/shop/items/:id",
+    route(async (req, res) => {
+      const item = await one<ShopItemRow & { rotation_status: string }>(
+        `SELECT i.*, r.status AS rotation_status
+           FROM shop_items i JOIN shop_rotations r ON r.id = i.rotation_id
+          WHERE i.id = $1 AND r.status = 'draft'`,
+        [req.params.id]
+      );
+      if (!item) {
+        res.status(404).json({ error: "Draft shop item not found" });
+        return;
+      }
+      const next = validateShopItem(req.body, item);
+      const updated = await query<ShopItemRow>(
+        `UPDATE shop_items SET
+           name = $2, item_type = $3, rarity = $4, section = $5, price = $6, metadata = $7::jsonb, updated_at = now()
+         WHERE id = $1 RETURNING *`,
+        [item.id, next.name, next.itemType, next.rarity, next.section, next.price, JSON.stringify(next.metadata)]
+      );
+      await query(
+        `INSERT INTO shop_rotation_events (rotation_id, actor_id, action, details)
+         VALUES ($1,$2,'item.updated',$3::jsonb)`,
+        [item.rotation_id, req.auth!.id, JSON.stringify({ itemId: item.id, before: item, after: updated.rows[0] })]
+      );
+      await audit(req.auth!.id, "shop.item.update", "shop_item", item.id, {
+        before: { name: item.name, price: item.price, section: item.section },
+        after: { name: next.name, price: next.price, section: next.section },
+      }, requestIp(req));
+      noStore(res);
+      res.json({ item: updated.rows[0], draft: await loadRotation(item.rotation_id) });
+    }, "admin-shop-item-update")
+  );
+
+  router.delete(
+    "/shop/items/:id",
+    route(async (req, res) => {
+      const item = await one<ShopItemRow & { rotation_status: string }>(
+        `SELECT i.*, r.status AS rotation_status
+           FROM shop_items i JOIN shop_rotations r ON r.id = i.rotation_id
+          WHERE i.id = $1 AND r.status = 'draft'`,
+        [req.params.id]
+      );
+      if (!item) {
+        res.status(404).json({ error: "Draft shop item not found" });
+        return;
+      }
+      await query(`DELETE FROM shop_items WHERE id = $1`, [item.id]);
+      await query(
+        `INSERT INTO shop_rotation_events (rotation_id, actor_id, action, details)
+         VALUES ($1,$2,'item.removed',$3::jsonb)`,
+        [item.rotation_id, req.auth!.id, JSON.stringify({ item })]
+      );
+      await audit(req.auth!.id, "shop.item.remove", "shop_item", item.id, {
+        name: item.name,
+        templateId: item.template_id,
+        price: item.price,
+      }, requestIp(req));
+      noStore(res);
+      res.json({ ok: true, draft: await loadRotation(item.rotation_id) });
+    }, "admin-shop-item-delete")
+  );
+
+  router.post(
+    "/shop/publish",
+    route(async (req, res) => {
+      const draft = await getDraftRotation();
+      if (!draft) {
+        res.status(409).json({ error: "Create and edit a draft before publishing" });
+        return;
+      }
+      if (!draft.items.length) {
+        throw new ValidationError("The draft rotation needs at least one item");
+      }
+      for (const item of draft.items) {
+        validateShopItem({
+          templateId: item.template_id,
+          name: item.name,
+          section: item.section,
+          price: item.price,
+          rarity: item.rarity,
+        });
+      }
+      const published = await withTransaction(async (client) => {
+        await client.query(
+          `UPDATE shop_rotations SET status = 'archived', updated_at = now() WHERE status = 'published'`
+        );
+        const updated = await client.query<ShopRotationView>(
+          `UPDATE shop_rotations SET
+             title = COALESCE($2, title), notes = COALESCE($3, notes), status = 'published',
+             published_by = $4, published_at = now(), updated_at = now()
+           WHERE id = $1 AND status = 'draft' RETURNING *`,
+          [draft.id, typeof req.body.title === "string" ? req.body.title.slice(0, 100) : null,
+           typeof req.body.notes === "string" ? req.body.notes.slice(0, 1000) : null, req.auth!.id]
+        );
+        if (!updated.rows[0]) throw new ValidationError("The draft changed before it could be published");
+        await client.query(
+          `INSERT INTO shop_rotation_events (rotation_id, actor_id, action, details)
+           VALUES ($1,$2,'rotation.published',$3::jsonb)`,
+          [draft.id, req.auth!.id, JSON.stringify({ revision: draft.revision, items: draft.items.length })]
+        );
+        const items = await client.query<ShopItemRow>(
+          `SELECT * FROM shop_items WHERE rotation_id = $1 ORDER BY section, sort_order, name`,
+          [draft.id]
+        );
+        return { ...updated.rows[0], items: items.rows };
+      });
+      const webhook = await sendRotationWebhook(published);
+      await audit(req.auth!.id, "shop.publish", "shop_rotation", published.id, {
+        revision: published.revision,
+        webhook: webhook.ok ? "sent" : webhook.skipped ? "not_configured" : "failed",
+      }, requestIp(req));
+      noStore(res);
+      res.json({ published, webhook });
+    }, "admin-shop-publish")
   );
 
   return router;

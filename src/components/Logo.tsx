@@ -8,7 +8,7 @@ interface LogoProps {
 export function Logo({ compact = false, className = "" }: LogoProps) {
   const id = useId().replace(/:/g, "");
   return (
-    <span className={`logo ${className}`.trim()} aria-label="Nexium">
+    <span className={`logo ${className}`.trim()} aria-label="NexiumFN">
       <svg className="logo-mark" viewBox="0 0 64 64" role="img" aria-hidden="true">
         <defs>
           <linearGradient id={`logo-${id}`} x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">
@@ -27,7 +27,7 @@ export function Logo({ compact = false, className = "" }: LogoProps) {
       </svg>
       {!compact && (
         <span className="logo-word">
-          NEXI<span>UM</span>
+          NEXIUM<span>FN</span>
         </span>
       )}
     </span>

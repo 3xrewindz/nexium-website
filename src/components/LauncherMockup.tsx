@@ -9,12 +9,12 @@ const rail = [
 
 export function LauncherMockup() {
   return (
-    <div className="launcher" role="img" aria-label="Preview of the Nexium launcher">
+    <div className="launcher" role="img" aria-label="Preview of the NexiumFN launcher">
       <div className="launcher-bar">
         <span className="launcher-dot" />
         <span className="launcher-dot" />
         <span className="launcher-dot" />
-        <span className="launcher-title">Nexium</span>
+        <span className="launcher-title">NexiumFN</span>
       </div>
       <div className="launcher-body">
         <aside className="launcher-rail">

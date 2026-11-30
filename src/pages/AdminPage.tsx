@@ -8,6 +8,7 @@ import { useAuth } from "../lib/auth";
 import { formatDate, formatNumber, formatRelative } from "../lib/format";
 import { ArenaPanel } from "./admin/ArenaPanel";
 import { ContentPanel } from "./admin/ContentPanel";
+import { ShopPanel } from "./admin/ShopPanel";
 import { StatusPanel } from "./admin/StatusPanel";
 import type {
   AdminBansPayload,
@@ -18,7 +19,7 @@ import type {
   LauncherRelease,
 } from "../lib/types";
 
-type Tab = "overview" | "players" | "bans" | "content" | "arena" | "status" | "releases";
+type Tab = "overview" | "players" | "bans" | "content" | "shop" | "arena" | "status" | "releases";
 
 interface ConfirmState {
   title: string;
@@ -148,7 +149,7 @@ export function AdminPage() {
         await run(target.banned ? `${target.username} was unbanned.` : `${target.username} was banned.`, async () => {
           await adminApi.updateUser(target.id, {
             banned: !target.banned,
-            banReason: target.banned ? undefined : "Banned from the Nexium admin panel",
+            banReason: target.banned ? undefined : "Banned from the NexiumFN admin panel",
           });
         });
       },
@@ -265,8 +266,8 @@ export function AdminPage() {
             </div>
           )}
                       <p className="muted">
-              Administrator access is controlled by the deployment's server-side <code>DISCORD_ADMIN_IDS</code> allowlist.
-              Ask the deployment owner to review it, then sign in again.
+              Administrator access is controlled by the permanent owner allowlist and the separate Discord-managed
+              website administrator whitelist. Ask an owner to review it with <code>,whitelist list</code>, then sign in again.
             </p>
           <Link className="btn btn-ghost" to="/account">
             Back to account
@@ -283,7 +284,7 @@ export function AdminPage() {
       <section className="admin-hero">
         <div className="shell admin-hero-inner">
           <div>
-            <p className="eyebrow">Nexium staff</p>
+            <p className="eyebrow">NexiumFN staff</p>
             <h1>
               Control <span className="grad-text">room</span>
             </h1>
@@ -308,6 +309,7 @@ export function AdminPage() {
                 ["players", "Players"],
                 ["bans", "Bans"],
                 ["content", "Content"],
+                ["shop", "Shop"],
                 ["arena", "Arena"],
                 ["status", "Status"],
                 ["releases", "Launcher"],
@@ -514,6 +516,10 @@ export function AdminPage() {
             <ContentPanel notify={(message, tone = "success") => setToast({ tone, text: message })} />
           )}
 
+          {tab === "shop" && (
+            <ShopPanel notify={(message, tone = "success") => setToast({ tone, text: message })} />
+          )}
+
           {tab === "arena" && (
             <ArenaPanel notify={(message, tone = "success") => setToast({ tone, text: message })} />
           )}
@@ -602,7 +608,7 @@ export function AdminPage() {
                     <input
                       className="input"
                       type="url"
-                      placeholder="https://cdn.example.com/Nexium-Setup-1.0.1.exe"
+                      placeholder="https://cdn.example.com/NexiumFN-Setup-1.0.1.exe"
                       required
                       value={releaseForm.downloadUrl}
                       onChange={(event) => setReleaseForm({ ...releaseForm, downloadUrl: event.target.value })}
@@ -642,7 +648,7 @@ export function AdminPage() {
                     {releaseBusy ? "Saving…" : releaseForm.publish ? "Publish release" : "Save draft"}
                   </button>
                   <p className="fine">
-                    Get the hash with <code>Get-FileHash .\Nexium-Setup-1.0.1.exe -Algorithm SHA256</code>.
+                    Get the hash with <code>Get-FileHash .\NexiumFN-Setup-1.0.1.exe -Algorithm SHA256</code>.
                   </p>
                 </form>
 

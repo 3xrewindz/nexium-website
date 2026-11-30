@@ -78,7 +78,7 @@ export function AccountPage() {
           <div className="page-hero-bg" style={{ backgroundImage: `url(${asset("/assets/hero.webp")})` }} aria-hidden="true" />
           <div className="shell auth-gate">
             <Reveal>
-              <p className="eyebrow">Nexium account</p>
+              <p className="eyebrow">NexiumFN account</p>
               <h1>
                 One Discord.
                 <br />
@@ -115,7 +115,7 @@ export function AccountPage() {
               <div className="auth-gate-row">
                 <span>02</span>
                 <div>
-                  <b>Return to Nexium</b>
+                  <b>Return to NexiumFN</b>
                   <p>We bring you straight back to this website.</p>
                 </div>
               </div>

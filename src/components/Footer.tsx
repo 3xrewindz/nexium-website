@@ -9,13 +9,15 @@ export function Footer({ discordUrl = "" }: { discordUrl?: string }) {
           <Logo />
           <p>Chapter 2 Season 2, rebuilt for the people who never left.</p>
           <p className="footer-fine">
-            Nexium is an independent fan project. It is not affiliated with, endorsed by or connected to Epic Games.
+            NexiumFN is an independent fan project. It is not affiliated with, endorsed by or connected to Epic Games.
           </p>
         </div>
         <div className="footer-col">
           <h4>Play</h4>
           <Link to="/download">Download launcher</Link>
+          <Link to="/battle-pass">Battle Pass</Link>
           <Link to="/leaderboard">Arena ladder</Link>
+          <Link to="/faq">FAQ</Link>
           <Link to="/account">My account</Link>
         </div>
         <div className="footer-col">
@@ -34,7 +36,7 @@ export function Footer({ discordUrl = "" }: { discordUrl?: string }) {
         </div>
       </div>
       <div className="shell footer-bottom">
-        <span>© {new Date().getFullYear()} Nexium. All rights reserved.</span>
+        <span>© {new Date().getFullYear()} NexiumFN. All rights reserved.</span>
         <span className="footer-build">12.50 · CL-13137020</span>
       </div>
     </footer>

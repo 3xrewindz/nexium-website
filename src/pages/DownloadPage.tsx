@@ -34,7 +34,7 @@ export function DownloadPage() {
         <div className="page-hero-bg" style={{ backgroundImage: `url(${asset("/assets/hero.webp")})` }} aria-hidden="true" />
         <div className="shell download-hero">
           <div>
-            <p className="eyebrow">Nexium Launcher</p>
+            <p className="eyebrow">NexiumFN Launcher</p>
             <h1>
               Install once.
               <br />
@@ -97,9 +97,9 @@ export function DownloadPage() {
           </Reveal>
           <div className="steps">
             {[
-              ["01", "Install the launcher", "Run the Nexium installer and choose a folder. Windows SmartScreen may warn about an unsigned build; choose More info → Run anyway."],
+              ["01", "Install the launcher", "Run the NexiumFN installer and choose a folder. Windows SmartScreen may warn about an unsigned build; choose More info → Run anyway."],
               ["02", "Sign in with Discord", "The launcher opens Discord in your browser, then returns you to the app with your account linked."],
-              ["03", "Press Play", "Select your Chapter 2 Season 2 build. Nexium starts the local services and launches Fortnite 12.50."],
+              ["03", "Press Play", "Select your Chapter 2 Season 2 build. NexiumFN starts the local services and launches Fortnite 12.50."],
             ].map(([number, title, body], index) => (
               <Reveal className="step" key={number} delay={index * 90}>
                 <span className="step-number">{number}</span>

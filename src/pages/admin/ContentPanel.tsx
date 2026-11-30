@@ -17,7 +17,7 @@ export function ContentPanel({ notify }: { notify: Notify }) {
   const [busy, setBusy] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [site, setSite] = useState({
-    name: "Nexium",
+    name: "NexiumFN",
     tagline: "",
     discordUrl: "",
     supportEmail: "",
@@ -38,7 +38,7 @@ export function ContentPanel({ notify }: { notify: Notify }) {
       const result = await adminApi.content();
       setContent(result);
       setSite({
-        name: text(result.site, "name", "Nexium"),
+        name: text(result.site, "name", "NexiumFN"),
         tagline: text(result.site, "tagline"),
         discordUrl: text(result.site, "discordUrl"),
         supportEmail: text(result.site, "supportEmail"),

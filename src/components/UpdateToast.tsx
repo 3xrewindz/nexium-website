@@ -7,7 +7,7 @@ export function UpdateToast() {
   return (
     <div className="update-toast" role="status">
       <span className="update-dot" />
-      <span>A new Nexium build is live.</span>
+      <span>A new NexiumFN build is live.</span>
       <button className="btn btn-primary btn-xs" type="button" onClick={() => window.location.reload()}>
         Reload
       </button>
