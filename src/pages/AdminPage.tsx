@@ -6,6 +6,9 @@ import { Toast, type ToastMessage } from "../components/Toast";
 import { adminApi } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { formatDate, formatNumber, formatRelative } from "../lib/format";
+import { ArenaPanel } from "./admin/ArenaPanel";
+import { ContentPanel } from "./admin/ContentPanel";
+import { StatusPanel } from "./admin/StatusPanel";
 import type {
   AdminBansPayload,
   AdminOverview,
@@ -15,7 +18,7 @@ import type {
   LauncherRelease,
 } from "../lib/types";
 
-type Tab = "overview" | "players" | "bans" | "releases";
+type Tab = "overview" | "players" | "bans" | "content" | "arena" | "status" | "releases";
 
 interface ConfirmState {
   title: string;
@@ -261,9 +264,10 @@ export function AdminPage() {
               <code>{user.discordId}</code>
             </div>
           )}
-          <p className="muted">
-            Add that ID to <code>DISCORD_ADMIN_IDS</code> on the backend, restart it, then sign in again.
-          </p>
+                      <p className="muted">
+              Administrator access is controlled by the deployment's server-side <code>DISCORD_ADMIN_IDS</code> allowlist.
+              Ask the deployment owner to review it, then sign in again.
+            </p>
           <Link className="btn btn-ghost" to="/account">
             Back to account
           </Link>
@@ -283,7 +287,7 @@ export function AdminPage() {
             <h1>
               Control <span className="grad-text">room</span>
             </h1>
-            <p className="lede">Players, bans and cosmetics. Every action is written to the audit log.</p>
+            <p className="lede">Players, content, Arena and service status. Every action is written to the audit log.</p>
           </div>
           <div className="admin-user">
             <Avatar name={user.displayName || user.username} src={user.avatarUrl} size={44} />
@@ -303,6 +307,9 @@ export function AdminPage() {
                 ["overview", "Overview"],
                 ["players", "Players"],
                 ["bans", "Bans"],
+                ["content", "Content"],
+                ["arena", "Arena"],
+                ["status", "Status"],
                 ["releases", "Launcher"],
               ] as Array<[Tab, string]>
             ).map(([key, label]) => (
@@ -435,17 +442,22 @@ export function AdminPage() {
                         </span>
                       </span>
                       <span>
-                        <select
-                          className="select select-sm"
-                          value={player.role}
-                          disabled={busy || player.id === user.id}
-                          onChange={(event) => setRole(player, event.target.value)}
-                          aria-label={`Role for ${player.username}`}
-                        >
-                          <option value="player">Player</option>
-                          <option value="moderator">Moderator</option>
-                          <option value="admin">Administrator</option>
-                        </select>
+                        {player.protected ? (
+                          <span className="badge badge-admin" title="Server-side allowlisted administrator">
+                            Administrator
+                          </span>
+                        ) : (
+                          <select
+                            className="select select-sm"
+                            value={player.role}
+                            disabled={busy || player.id === user.id}
+                            onChange={(event) => setRole(player, event.target.value)}
+                            aria-label={`Role for ${player.username}`}
+                          >
+                            <option value="player">Player</option>
+                            <option value="moderator">Moderator</option>
+                          </select>
+                        )}
                       </span>
                       <span>
                         <span className={`badge ${player.banned ? "badge-bad" : "badge-ok"}`}>
@@ -461,7 +473,7 @@ export function AdminPage() {
                         <button
                           className={`btn btn-xs ${player.banned ? "btn-ghost" : "btn-danger"}`}
                           type="button"
-                          disabled={busy || player.id === user.id}
+                          disabled={busy || player.id === user.id || player.protected}
                           onClick={() => toggleBan(player)}
                         >
                           {player.banned ? "Unban" : "Ban"}
@@ -470,7 +482,7 @@ export function AdminPage() {
                           className="icon-btn danger"
                           type="button"
                           title="Delete account"
-                          disabled={busy || player.id === user.id}
+                          disabled={busy || player.id === user.id || player.protected}
                           onClick={() => deleteUser(player)}
                         >
                           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -496,6 +508,18 @@ export function AdminPage() {
                 </button>
               </div>
             </div>
+          )}
+
+          {tab === "content" && (
+            <ContentPanel notify={(message, tone = "success") => setToast({ tone, text: message })} />
+          )}
+
+          {tab === "arena" && (
+            <ArenaPanel notify={(message, tone = "success") => setToast({ tone, text: message })} />
+          )}
+
+          {tab === "status" && (
+            <StatusPanel notify={(message, tone = "success") => setToast({ tone, text: message })} />
           )}
 
           {tab === "bans" && (

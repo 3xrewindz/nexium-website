@@ -122,6 +122,81 @@ export interface AdminUser {
   ban_reason: string | null;
   created_at: string;
   last_login_at: string | null;
+  /** True for the server-side Discord administrator allowlist. */
+  protected?: boolean;
+}
+
+export interface AdminNewsPost {
+  id: string;
+  slug: string;
+  title: string;
+  excerpt: string;
+  body_md: string;
+  cover_image: string | null;
+  category: string;
+  is_published: boolean;
+  published_at: string;
+  created_at?: string;
+}
+
+export interface AdminContentPayload {
+  site: Record<string, unknown>;
+  gameBuild: Record<string, unknown>;
+  downloads: Record<string, unknown>;
+  news: AdminNewsPost[];
+  releases: Array<Pick<LauncherRelease, "id" | "version" | "channel" | "is_current" | "published_at">>;
+  season: { id: string; slug: string; name: string; rules: Record<string, unknown> } | null;
+}
+
+export interface AdminArenaPayload {
+  season:
+    | {
+        id: string;
+        slug: string;
+        name: string;
+        starts_at: string;
+        ends_at: string | null;
+        is_active: boolean;
+        rules: Record<string, unknown>;
+      }
+    | null;
+  recentMatches: Array<{
+    id: string;
+    user_id: string;
+    username: string;
+    placement: number;
+    eliminations: number;
+    points_delta: number;
+    points_after: number;
+    division_after: string;
+    created_at: string;
+  }>;
+}
+
+export interface AdminStatusPayload {
+  database: { ok: boolean; latencyMs: number; error?: string };
+  counts: { users: number; sessions: number; arena: number };
+  activeServers: Array<{
+    session_key: string;
+    name: string;
+    playlist: string;
+    region: string;
+    players: number;
+    max_players: number;
+    state: string;
+    last_heartbeat_at: string;
+  }>;
+  recentErrors: Array<{
+    id: string;
+    source: string;
+    message: string;
+    status: string;
+    created_at: string;
+  }>;
+  launcher: { version: string; channel: string; is_current: boolean } | null;
+  gameBuild: Record<string, unknown> | null;
+  runtime: { platform: string; node: string; functionUptimeSeconds: number };
+  checkedAt: string;
 }
 
 export interface AdminUsersPayload {
@@ -183,4 +258,6 @@ export interface DiscordConfig {
   scopes: string[];
   pkce: boolean;
   secretConfigured: boolean;
+  /** Server-issued state, also stored in an HttpOnly cookie for validation. */
+  state?: string | null;
 }

@@ -1,6 +1,10 @@
 import type {
+  AdminArenaPayload,
   AdminBansPayload,
+  AdminContentPayload,
+  AdminNewsPost,
   AdminOverview,
+  AdminStatusPayload,
   AdminUsersPayload,
   AdminUser,
   ArenaSeasonPayload,
@@ -115,6 +119,7 @@ export const authApi = {
     code: string;
     codeVerifier: string;
     redirectUri: string;
+    state: string;
     remember: boolean;
   }) =>
     request<AuthResult>("/auth/discord/exchange", {
@@ -183,4 +188,60 @@ export const adminApi = {
       `/admin/users/${userId}/cosmetics`,
       { method: "POST", body: input }
     ),
+  content: () => request<AdminContentPayload>("/admin/content"),
+  status: () => request<AdminStatusPayload>("/admin/status"),
+  arena: () => request<AdminArenaPayload>("/admin/arena"),
+  leaderboard: () =>
+    request<{
+      season: { id: string; slug: string; name: string };
+      total: number;
+      entries: Array<{
+        position: number;
+        userId: string;
+        username: string;
+        displayName: string;
+        points: number;
+        highestPoints: number;
+        division: string;
+        matches: number;
+        wins: number;
+        kills: number;
+      }>;
+    }>("/admin/leaderboard"),
+  updateLeaderboard: (
+    userId: string,
+    input: { points: number; wins: number; kills: number; matches: number }
+  ) =>
+    request<{ profile: Record<string, unknown> }>(`/admin/leaderboard/${userId}`, {
+      method: "PATCH",
+      body: input,
+    }),
+  updateSetting: (key: "site" | "game_build" | "downloads", value: Record<string, unknown>) =>
+    request<{ setting: { key: string; value: Record<string, unknown> } }>(`/admin/settings/${key}`, {
+      method: "PATCH",
+      body: { value },
+    }),
+  updateArenaRules: (rules: Record<string, unknown>) =>
+    request<{ season: Record<string, unknown> }>("/admin/arena/rules", {
+      method: "PATCH",
+      body: { rules },
+    }),
+  rotateSeason: (input: { slug: string; name: string }) =>
+    request<{ season: Record<string, unknown> }>("/admin/arena/rotate", { method: "POST", body: input }),
+  createNews: (input: {
+    title: string;
+    slug?: string;
+    excerpt?: string;
+    body_md?: string;
+    category?: string;
+    isPublished?: boolean;
+  }) => request<{ post: AdminNewsPost }>("/admin/news", { method: "POST", body: input }),
+  updateNews: (id: string, input: Partial<{ title: string; excerpt: string; body_md: string; category: string; isPublished: boolean }>) =>
+    request<{ post: AdminNewsPost }>(`/admin/news/${id}`, { method: "PATCH", body: input }),
+  deleteNews: (id: string) => request<{ ok: boolean }>(`/admin/news/${id}`, { method: "DELETE" }),
+  triageError: (id: string, status: "open" | "triaged" | "fixed" | "ignored") =>
+    request<{ report: { id: string; status: string } }>(`/admin/errors/${id}`, {
+      method: "PATCH",
+      body: { status },
+    }),
 };

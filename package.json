@@ -8,17 +8,31 @@
     "build": "node scripts/write-version.mjs && tsc -b && vite build",
     "build:pages": "node scripts/write-version.mjs && tsc -b && vite build --base=/nexium-website/",
     "preview": "vite preview --host 127.0.0.1",
-    "typecheck": "tsc -b --pretty false"
+    "dev:api": "tsx scripts/dev-api.ts",
+    "typecheck": "tsc -b --pretty false",
+    "typecheck:api": "tsc -p tsconfig.api.json --pretty false",
+    "test:api": "node scripts/api-test.mjs",
+    "db:migrate": "node scripts/migrate.mjs"
   },
   "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.13.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^6.28.0"
   },
   "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "@types/express": "^4.17.21",
+    "@types/jsonwebtoken": "^9.0.7",
+    "@types/node": "^22.10.1",
+    "@types/pg": "^8.11.10",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",
+    "tsx": "^4.19.2",
     "typescript": "^5.6.3",
     "vite": "^5.4.11"
   }

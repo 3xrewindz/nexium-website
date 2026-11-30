@@ -45,7 +45,9 @@ export async function beginDiscordLogin(returnTo = "/account"): Promise<void> {
 
   const verifier = randomString(48);
   const challenge = await challengeFor(verifier);
-  const state = randomString(16);
+  // The Vercel API issues the state and binds it to an HttpOnly cookie. Keep a
+  // generated fallback only for compatibility with older local backends.
+  const state = config.state || randomString(24);
   const pending: PendingOAuth = {
     verifier,
     state,
@@ -87,6 +89,7 @@ export async function completeDiscordLogin(code: string, state: string): Promise
     code,
     codeVerifier: pending.verifier,
     redirectUri: pending.redirectUri,
+    state: pending.state,
     remember: true,
   });
 
