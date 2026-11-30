@@ -53,19 +53,16 @@ export function isAdminDiscordId(discordId: string | null | undefined): boolean 
 export interface DiscordSettings {
   clientId: string;
   clientSecret: string;
-  /** Launcher loopback callback. */
+  /** Shared website callback used by the website and launcher OAuth flow. */
   redirectUri: string;
-  /** Website callback on the Vercel domain. */
+  /** Canonical website callback on the Vercel domain. */
   webRedirectUri: string;
   enabled: boolean;
 }
 
-const DEFAULT_LAUNCHER_REDIRECT = "http://127.0.0.1:47823/callback";
-
 export function discordSettings(): DiscordSettings {
   const clientId = String(process.env.DISCORD_CLIENT_ID || "1576592331346288811").trim();
   const clientSecret = String(process.env.DISCORD_CLIENT_SECRET || "").trim();
-  const redirectUri = String(process.env.DISCORD_REDIRECT_URI || DEFAULT_LAUNCHER_REDIRECT).trim();
 
   const webBase = String(
     process.env.DISCORD_WEB_REDIRECT_URI || `${siteOrigin()}/auth/callback`
@@ -77,7 +74,9 @@ export function discordSettings(): DiscordSettings {
   return {
     clientId,
     clientSecret,
-    redirectUri,
+    // Launcher and website deliberately share one callback. The old loopback
+    // launcher callback is no longer advertised or accepted.
+    redirectUri: webRedirectUri,
     webRedirectUri,
     enabled: /^\d{16,21}$/.test(clientId),
   };
@@ -85,7 +84,7 @@ export function discordSettings(): DiscordSettings {
 
 export function allowedRedirectUris(): string[] {
   const config = discordSettings();
-  const values = [config.redirectUri, config.webRedirectUri];
+  const values = [config.webRedirectUri];
   if (!isProduction() || process.env.ALLOW_LOCAL_WEBSITE === "true") {
     values.push("http://127.0.0.1:5173/auth/callback", "http://localhost:5173/auth/callback");
   }

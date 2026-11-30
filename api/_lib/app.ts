@@ -1,9 +1,11 @@
 import express from "express";
 import authRoutes from "./authRoutes.js";
+import launcherAuthRoutes from "./launcherAuth.js";
 import publicRoutes from "./publicRoutes.js";
 import arenaRoutes from "./arenaRoutes.js";
 import launcherRoutes from "./launcherRoutes.js";
 import adminRoutes from "./adminRoutes.js";
+import rewardRoutes from "./rewardRoutes.js";
 import { corsOrigins, isProduction } from "./config.js";
 import { databaseHealth } from "./db.js";
 import { assertProductionSecrets } from "./security.js";
@@ -78,9 +80,11 @@ export function createApp() {
     }
   });
 
+  app.use("/api/v1/auth", launcherAuthRoutes());
   app.use("/api/v1/auth", authRoutes());
   app.use("/api/v1", publicRoutes());
   app.use("/api/v1/arena", arenaRoutes());
+  app.use("/api/v1", rewardRoutes());
   app.use("/api/v1/launcher", launcherRoutes());
   app.use("/api/v1/admin", adminRoutes());
 

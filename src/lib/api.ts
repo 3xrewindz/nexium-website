@@ -4,15 +4,20 @@ import type {
   AdminContentPayload,
   AdminNewsPost,
   AdminOverview,
+  AdminShopPayload,
+  AdminShopRotation,
   AdminStatusPayload,
   AdminUsersPayload,
   AdminUser,
   ArenaSeasonPayload,
   AuthResult,
+  BattlePassState,
+  CosmeticItem,
   CosmeticsPayload,
   DiscordConfig,
   LauncherRelease,
   LeaderboardPayload,
+  RewardProfile,
   SitePayload,
   StatusPayload,
   User,
@@ -63,7 +68,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     throw new ApiError(
       error instanceof DOMException && error.name === "AbortError"
         ? "Request cancelled"
-        : "The Nexium backend could not be reached. Check your connection and the API URL.",
+        : "The NexiumFN backend could not be reached. Check your connection and the API URL.",
       0
     );
   }
@@ -127,6 +132,18 @@ export const authApi = {
       body: { ...input, client: "web" },
       auth: false,
     }),
+  launcherComplete: (code: string, state: string) =>
+    request<{ ok: boolean; launcher: true; user: User }>("/auth/launcher/complete", {
+      method: "POST",
+      body: { code, state },
+      auth: false,
+    }),
+  launcherCancel: (state: string, error: string) =>
+    request<{ ok: boolean }>("/auth/launcher/cancel", {
+      method: "POST",
+      body: { state, error },
+      auth: false,
+    }),
   me: () => request<{ user: User }>("/auth/me"),
   logout: (refreshToken: string | null) =>
     request<{ ok: boolean }>("/auth/logout", {
@@ -134,6 +151,13 @@ export const authApi = {
       body: { refreshToken, client: "web" },
     }),
   logoutAll: () => request<{ ok: boolean }>("/auth/account/sessions", { method: "DELETE" }),
+  battlePass: () => request<BattlePassState>("/battlepass"),
+  claimBattlePassReward: (rewardId: string) =>
+    request<{ duplicate: boolean; granted?: boolean; balance: number; reward: { name: string; tier: number } }>(
+      "/battlepass/claim",
+      { method: "POST", body: { rewardId } }
+    ),
+  rewards: () => request<RewardProfile>("/rewards/me"),
   arenaMe: () =>
     request<{
       season: { slug: string; name: string } | null;
@@ -189,6 +213,38 @@ export const adminApi = {
       { method: "POST", body: input }
     ),
   content: () => request<AdminContentPayload>("/admin/content"),
+  shop: () => request<AdminShopPayload>("/admin/shop"),
+  createShopDraft: () => request<{ draft: AdminShopRotation }>("/admin/shop/draft", { method: "POST" }),
+  discardShopDraft: () => request<{ ok: boolean }>("/admin/shop/draft", { method: "DELETE" }),
+  addShopItem: (input: {
+    templateId: string;
+    name: string;
+    section: "daily" | "weekly";
+    price: number;
+    rarity?: string;
+    image?: string;
+  }) =>
+    request<{ item: unknown; draft: AdminShopRotation }>("/admin/shop/items", {
+      method: "POST",
+      body: input,
+    }),
+  resolveShopCosmetic: (templateId: string) =>
+    request<{ item: CosmeticItem }>(`/admin/shop/resolve?templateId=${encodeURIComponent(templateId)}`),
+  updateShopItem: (
+    id: string,
+    input: Partial<{ name: string; section: "daily" | "weekly"; price: number; rarity: string; image: string }>
+  ) =>
+    request<{ item: unknown; draft: AdminShopRotation }>(`/admin/shop/items/${id}`, {
+      method: "PATCH",
+      body: input,
+    }),
+  removeShopItem: (id: string) =>
+    request<{ ok: boolean; draft: AdminShopRotation }>(`/admin/shop/items/${id}`, { method: "DELETE" }),
+  publishShop: (input: { notes?: string; title?: string } = {}) =>
+    request<{ published: AdminShopRotation; webhook: { ok: boolean; skipped?: boolean; error?: string } }>(
+      "/admin/shop/publish",
+      { method: "POST", body: input }
+    ),
   status: () => request<AdminStatusPayload>("/admin/status"),
   arena: () => request<AdminArenaPayload>("/admin/arena"),
   leaderboard: () =>

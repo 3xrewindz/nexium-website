@@ -91,9 +91,9 @@ production secrets are present and PostgreSQL answers a query.
 | `PLATFORM_JWT_SECRET` | Vercel server | 32+ random characters; signs access tokens. |
 | `DISCORD_CLIENT_ID` | Vercel server | `1576592331346288811`. |
 | `DISCORD_CLIENT_SECRET` | Vercel server | Required for a confidential Discord app; never in the browser. |
-| `DISCORD_REDIRECT_URI` | Vercel server | Launcher callback: `http://127.0.0.1:47823/callback`. |
-| `DISCORD_WEB_REDIRECT_URI` | Vercel server | Production callback: `https://<vercel-domain>/auth/callback`. |
-| `PUBLIC_SITE_URL` | Vercel server | Exact production frontend origin, no trailing slash. |
+| `DISCORD_WEB_REDIRECT_URI` | Vercel server | Shared website and launcher callback: `https://nexiumfn.vercel.app/auth/callback`. |
+| `DISCORD_WEB_REDIRECT_URI` | Vercel server | Production callback: `https://nexiumfn.vercel.app/auth/callback`. |
+| `PUBLIC_SITE_URL` | Vercel server | Exact production frontend origin: `https://nexiumfn.vercel.app` (no trailing slash). |
 | `CORS_ORIGINS` | Vercel server | Comma-separated allowed browser origins. |
 | `COOKIE_SECURE` | Vercel server | Leave unset/`true` in production. |
 | `DISCORD_ADMIN_IDS` | Vercel server | `1348853985766801482,1567265364558225609`. |

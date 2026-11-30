@@ -1,6 +1,5 @@
 import crypto from "node:crypto";
 import { Router } from "express";
-import type { Request } from "express";
 import { one, query } from "./db.js";
 import {
   assertEmail,
@@ -12,11 +11,9 @@ import {
   route,
   ValidationError,
 } from "./validate.js";
-import {
-  createAccount,
-  syncDiscordDocument,
-  uniqueUsername,
-} from "./accounts.js";
+import { createAccount, syncDiscordDocument } from "./accounts.js";
+import { createSession } from "./authSessions.js";
+import { resolveDiscordUser } from "./discordAccounts.js";
 import {
   clearOAuthState,
   discordAvatarUrl,
@@ -27,72 +24,19 @@ import {
 } from "./discord.js";
 import {
   ensureAdminRoleFor,
-  generateRefreshToken,
   hashPassword,
   loadUserById,
   noStore,
   publicUser,
   rateLimit,
-  requestIp,
   requireAuth,
-  signAccessToken,
   verifyPassword,
   type UserRow,
 } from "./security.js";
 
-async function createSession(
-  userId: string,
-  req: Request,
-  remember: boolean
-): Promise<{ accessToken: string; refreshToken: string; expiresAt: Date }> {
-  const user = await loadUserById(userId);
-  if (!user) throw new Error("User disappeared while creating session");
-  const days = remember ? 30 : 7;
-  const expiresAt = new Date(Date.now() + days * 864e5);
-  const { token, hash } = generateRefreshToken();
-  await query(
-    `INSERT INTO sessions (user_id, refresh_hash, user_agent, ip, device_name, expires_at)
-     VALUES ($1,$2,$3,$4,$5,$6)`,
-    [
-      userId,
-      hash,
-      String(req.headers["user-agent"] || "").slice(0, 500),
-      requestIp(req),
-      String(req.headers["x-ogfn-device"] || "").slice(0, 100),
-      expiresAt,
-    ]
-  );
-  return { accessToken: signAccessToken(user), refreshToken: token, expiresAt };
-}
-
-function wantsWeb(req: Request): boolean {
-  return String(req.body?.client || "").toLowerCase() === "web";
-}
-
 async function registrationOpen(): Promise<boolean> {
   const site = await one<{ value: any }>(`SELECT value FROM platform_settings WHERE key = 'site'`);
   return site?.value?.registrationOpen !== false;
-}
-
-async function findDiscordUser(profile: { id: string; email: string | null }): Promise<UserRow | null> {
-  const byDiscord = await one<UserRow>(`SELECT * FROM users WHERE discord_id = $1 AND deleted_at IS NULL`, [
-    profile.id,
-  ]);
-  if (byDiscord) return byDiscord;
-  if (!profile.email) return null;
-  const byEmail = await one<UserRow>(`SELECT * FROM users WHERE lower(email) = lower($1) AND deleted_at IS NULL`, [
-    profile.email,
-  ]);
-  if (!byEmail) return null;
-  if (byEmail.discord_id && byEmail.discord_id !== profile.id) {
-    throw new ValidationError("That email is linked to a different Discord account");
-  }
-  await query(
-    `UPDATE users SET discord_id = $2, discord_linked_at = now(), updated_at = now() WHERE id = $1`,
-    [byEmail.id, profile.id]
-  );
-  await syncDiscordDocument(byEmail.account_id, profile.id, byEmail.email);
-  return loadUserById(byEmail.id);
 }
 
 export default function authRoutes(): Router {
@@ -127,25 +71,9 @@ export default function authRoutes(): Router {
           return;
         }
 
-        let user = await findDiscordUser(profile);
-        let created = false;
-        if (!user) {
-          const username = await uniqueUsername(profile.globalName || profile.username, async (name) =>
-            Boolean(await one(`SELECT 1 FROM users WHERE lower(username) = lower($1)`, [name]))
-          );
-          const passwordHash = await hashPassword(crypto.randomBytes(32).toString("hex"));
-          const account = await createAccount({
-            email: profile.email,
-            username,
-            passwordHash,
-            displayName: profile.globalName || profile.username,
-            discordId: profile.id,
-            passwordSet: false,
-          });
-          user = await loadUserById(account.id);
-          created = true;
-        }
-        if (!user) throw new Error("Discord account could not be resolved");
+        const resolved = await resolveDiscordUser(profile);
+        let user = resolved.user;
+        const created = resolved.created;
         if (user.banned) {
           res.status(403).json({ error: user.ban_reason || "This account is banned" });
           return;
@@ -154,12 +82,12 @@ export default function authRoutes(): Router {
         const avatarUrl = discordAvatarUrl(profile);
         if (avatarUrl && user.avatar_url !== avatarUrl) {
           await query(`UPDATE users SET avatar_url = $2, updated_at = now() WHERE id = $1`, [user.id, avatarUrl]);
-          user = await loadUserById(user.id);
+          const reloaded = await loadUserById(user.id);
+          if (!reloaded) throw new Error("Discord account could not be reloaded");
+          user = reloaded;
         }
-        if (!user) throw new Error("Discord account could not be reloaded");
         await query(`UPDATE users SET last_login_at = now() WHERE id = $1`, [user.id]);
         user = await ensureAdminRoleFor(user);
-        if (!user) throw new Error("Discord account could not be reloaded");
         const session = await createSession(user.id, req, req.body.remember === true);
         noStore(res);
         res.status(created ? 201 : 200).json({

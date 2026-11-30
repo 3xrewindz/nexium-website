@@ -6,6 +6,7 @@ import { platformSecret } from "./security.js";
 
 const STATE_COOKIE = "nexium_oauth_state";
 const STATE_MAX_AGE_MS = 10 * 60 * 1000;
+const DISCORD_API_BASE = (process.env.DISCORD_API_BASE || "https://discord.com/api/v10").replace(/\/+$/, "");
 
 export interface DiscordProfile {
   id: string;
@@ -91,7 +92,7 @@ async function discordRequest(
 ): Promise<any> {
   let response: globalThis.Response;
   try {
-    response = await fetch(`https://discord.com/api/v10${pathname}`, {
+    response = await fetch(`${DISCORD_API_BASE}${pathname}`, {
       ...init,
       signal: AbortSignal.timeout(8_000),
     });
