@@ -49,6 +49,7 @@ empty. Run the API integration suite against the local database with:
 
 ```bash
 DATABASE_URL="postgresql://ogfn@127.0.0.1:55433/nexium_test" \
+PLATFORM_JWT_SECRET="replace-with-the-same-32-character-test-secret" \
 API_BASE="http://127.0.0.1:5600" \
 npm run test:api
 ```

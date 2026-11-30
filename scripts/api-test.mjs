@@ -4,6 +4,11 @@ import jwt from "jsonwebtoken";
 
 const BASE = process.env.API_BASE || "http://127.0.0.1:5600";
 const DB = process.env.DATABASE_URL || "postgresql://ogfn@127.0.0.1:55433/nexium_test";
+const JWT_SECRET = process.env.PLATFORM_JWT_SECRET;
+if (!JWT_SECRET || JWT_SECRET.length < 32) {
+  console.error("PLATFORM_JWT_SECRET (32+ characters) is required to run the API suite.");
+  process.exit(1);
+}
 const pool = new pg.Pool({ connectionString: DB, max: 2 });
 const results = [];
 let jar = "";
@@ -96,7 +101,7 @@ try {
 
   const forged = jwt.sign(
     { sub: player.user.id, aid: player.user.accountId, un: player.user.username, role: "admin" },
-    "nexium-test-jwt-secret-0123456789abcdef",
+    JWT_SECRET,
     { expiresIn: "20m", issuer: "ogfn", audience: "ogfn-platform" }
   );
   const forgedAdmin = await request("/api/v1/admin/overview", { token: forged });
