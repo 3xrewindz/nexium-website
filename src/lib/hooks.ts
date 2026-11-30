@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
+import { asset } from "./assets";
 
 /** Observes a section and adds the revealed class once it enters the viewport. */
 export function useReveal<T extends HTMLElement>(): RefObject<T> {
@@ -55,7 +56,7 @@ export function useDeploymentUpdate(): { stale: boolean; dismiss: () => void } {
 
     const check = async () => {
       try {
-        const response = await fetch(`/version.json?t=${Date.now()}`, { cache: "no-store" });
+        const response = await fetch(`${asset("version.json")}?t=${Date.now()}`, { cache: "no-store" });
         if (!response.ok) return;
         const data = (await response.json()) as { build?: string };
         if (!data.build || cancelled) return;
