@@ -47,7 +47,9 @@ export function createApp() {
       const health = await databaseHealth();
       res.status(health.ok ? 200 : 503).json({
         ok: health.ok,
-        database: health,
+        database: isProduction()
+          ? { ok: health.ok, latencyMs: health.latencyMs }
+          : health,
         service: "nexium-vercel-api",
         runtime: process.env.VERCEL ? "vercel" : "local",
         version: "1.0.0",
@@ -64,7 +66,9 @@ export function createApp() {
       const health = await databaseHealth();
       res.status(health.ok ? 200 : 503).json({
         ok: health.ok,
-        database: health,
+        database: isProduction()
+          ? { ok: health.ok, latencyMs: health.latencyMs }
+          : health,
         service: "nexium-vercel-api",
         runtime: process.env.VERCEL ? "vercel" : "local",
         checkedAt: new Date().toISOString(),
